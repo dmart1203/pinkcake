@@ -57,6 +57,17 @@
     });
   });
 
+  // Barra de WhatsApp del celular: aparece cuando los botones de la portada salen de pantalla
+  const bar = document.querySelector('.wa-bar');
+  const heroActions = document.querySelector('.hero-actions');
+  if (bar && heroActions && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => {
+      bar.classList.toggle('is-shown', !entry.isIntersecting);
+    }).observe(heroActions);
+  } else if (bar) {
+    bar.classList.add('is-shown');
+  }
+
   // Aparición al entrar en pantalla
   const items = document.querySelectorAll('.reveal');
   if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
