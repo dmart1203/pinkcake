@@ -131,7 +131,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .hero-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 
 .hero-stage { position: relative; z-index: 1; display: flex; justify-content: flex-end; }
-.facade { background: var(--paper); position: relative; width: min(100%, calc((100dvh - var(--nav-h) - 40px) * 1.157)); aspect-ratio: 1800 / 1556; container-type: inline-size; transform-origin: 50% 71.6%; will-change: transform; }
+.facade { background: var(--paper); position: relative; width: min(100%, calc((100dvh - var(--nav-h) - 40px) * 1.157)); aspect-ratio: 1800 / 1556; container-type: inline-size; transform-origin: 49.9% 72.1%; will-change: transform; }
 .facade-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: var(--art-filter); }
 .facade-img { mix-blend-mode: var(--art-blend); }
 .facade-logo { position: absolute; left: 50%; top: 32%; width: 23.5cqw; transform: translate(-50%, -50%); color: var(--line); }
@@ -144,6 +144,25 @@ ul { margin: 0; padding: 0; list-style: none; }
 .facade-board { position: absolute; left: 79%; top: 82%; width: 9cqw; transform: translate(-50%, -50%) rotate(-1deg); text-align: center; color: #f6efe6; line-height: 1.02; }
 .facade-board span { display: block; font: 600 .85cqw/1.2 "Figtree", sans-serif; letter-spacing: .08em; text-transform: uppercase; }
 .facade-board b { display: block; font: 400 2.1cqw/1 "Parisienne", cursive; }
+/* puerta: dos hojas copiadas de la misma ilustración (mismo encuadre) que se abren hacia adentro */
+.door { position: absolute; left: 43.5%; top: 57.26%; width: 12.83%; height: 29.63%; perspective: 34cqw; }
+.door-inside { position: absolute; inset: 0; overflow: hidden; background: #f6dccd; }
+.door-inside img { width: 100%; height: 100%; object-fit: cover; filter: var(--art-filter); }
+.door-inside::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 62%, rgb(255 210 150 / .6), transparent 72%); opacity: var(--glow, 0); }
+.leaf { position: absolute; top: 0; height: 100%; background: var(--paper); isolation: isolate; backface-visibility: hidden; will-change: transform; }
+.leaf i { position: absolute; inset: 0; background: url(../img/facade-1800.webp) no-repeat; filter: var(--art-filter); mix-blend-mode: var(--art-blend); }
+.leaf::after { content: ""; position: absolute; inset: 0; background: #3f1a1f; opacity: var(--shade, 0); pointer-events: none; }
+.leaf-l { left: 0; width: 51.515%; transform-origin: 0 50%; }
+.leaf-l i { background-size: 1512.6% 337.53%; background-position: 46.58% 81.37%; }
+.leaf-r { right: 0; width: 48.485%; transform-origin: 100% 50%; }
+.leaf-r i { background-size: 1607.1% 337.53%; background-position: 53.44% 81.37%; }
+@media (max-width: 699px) { .leaf i { background-image: url(../img/facade-1000.webp); } }
+@media (prefers-color-scheme: dark) { .door-inside img { filter: brightness(.82) saturate(.95); } }
+/* video de la fachada (faroles que se encienden): calza encima de la ilustración y se apaga antes de abrir la puerta */
+.facade-video { position: absolute; inset: 0; pointer-events: none; }
+.fv-in { position: absolute; inset: 0; background: var(--paper); isolation: isolate; opacity: 0; transition: opacity .6s ease; }
+.facade-video.is-on .fv-in { opacity: 1; }
+.fv-in video { display: block; width: 100%; height: 100%; object-fit: cover; filter: var(--art-filter); mix-blend-mode: var(--art-blend); }
 .door-light { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 50%, var(--card), var(--paper) 70%); }
 
 /* ---------------------------------------------------------------- adentro */

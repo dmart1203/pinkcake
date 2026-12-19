@@ -307,7 +307,7 @@
     .from(overlays, { opacity: 0, y: 8, duration: 0.6, stagger: 0.07 }, 0.35);
 
   // el centro del vidrio de la puerta, en % de la fachada
-  const DOOR = { x: 0.5, y: 0.716 };
+  const DOOR = { x: 0.499, y: 0.721 };
   const pinEl = $('.hero-pin');
   function doorShift() {
     // medimos contra la portada fijada (que queda pegada arriba), y quitamos la transformación actual;
@@ -322,15 +322,47 @@
   const heroTl = gsap.timeline({
     defaults: { ease: 'none' },
     scrollTrigger: {
-      trigger: '.hero-pin', start: 'top top', end: () => '+=' + Math.round(window.innerHeight * (mobileMq.matches ? 0.9 : 1.15)),
+      trigger: '.hero-pin', start: 'top top', end: () => '+=' + Math.round(window.innerHeight * (mobileMq.matches ? 1.5 : 1.8)),
       pin: true, scrub: true, anticipatePin: 1, invalidateOnRefresh: true, refreshPriority: 10,
     },
   });
+  // 1) nos acercamos a la puerta, 2) las hojas se abren hacia adentro, 3) entramos
+  const leafL = $('.leaf-l', facade), leafR = $('.leaf-r', facade), doorInside = $('.door-inside', facade);
   heroTl
-    .to(heroCopy, { xPercent: -18, opacity: 0, duration: 0.35, ease: 'power1.in' }, 0)
-    .to(facade, { x: () => doorShift().x, y: () => doorShift().y, duration: 0.45, ease: 'power1.inOut' }, 0)
-    .to(facade, { scale: () => (mobileMq.matches ? 9 : 7.5), duration: 1, ease: 'power2.in' }, 0.05)
-    .to(doorLight, { opacity: 1, duration: 0.35, ease: 'power1.in' }, 0.7);
+    .to(heroCopy, { xPercent: () => (mobileMq.matches ? 0 : -18), yPercent: () => (mobileMq.matches ? -20 : 0), duration: 0.24, ease: 'power1.in' }, 0)
+    .to(heroCopy, { opacity: 0, duration: 0.14, ease: 'none' }, 0)
+    .to(facade, { x: () => doorShift().x, y: () => doorShift().y, duration: 0.5, ease: 'power1.inOut' }, 0)
+    .to(facade, { scale: () => (mobileMq.matches ? 2.6 : 2.2), duration: 0.5, ease: 'power1.inOut' }, 0)
+    .to(leafL, { rotationY: 84, '--shade': 0.38, duration: 0.55, ease: 'power2.inOut' }, 0.32)
+    .to(leafR, { rotationY: -84, '--shade': 0.38, duration: 0.55, ease: 'power2.inOut' }, 0.32)
+    .to(doorInside, { '--glow': 1, duration: 0.4, ease: 'none' }, 0.5)
+    .to(facade, { scale: () => (mobileMq.matches ? 10.5 : 13), duration: 0.7, ease: 'power2.in' }, 0.88)
+    .to(doorLight, { opacity: 1, duration: 0.3, ease: 'power1.in' }, 1.28);
+
+  /* video de la fachada: los faroles se encienden. Va calzado sobre la ilustración, así que al
+     bajar solo se desvanece. Sin video si hay ahorro de datos o si el navegador no deja reproducir. */
+  const fv = $('.facade-video', facade);
+  const fvVideo = fv && $('video', fv);
+  const saveData = navigator.connection && navigator.connection.saveData;
+  if (fvVideo && !saveData) {
+    heroTl.to(fv, { opacity: 0, duration: 0.1, ease: 'none' }, 0.2);
+    const LOOP_AT = 37 / 24; // el archivo va y vuelve desde este cuadro, así el bucle no salta
+    const tryPlay = () => { const p = fvVideo.play(); if (p) p.catch(() => {}); };
+    const fvST = ST.create({
+      start: () => heroTl.scrollTrigger.start, end: () => heroTl.scrollTrigger.start + Math.round(window.innerHeight * 0.6),
+      onLeave: () => fvVideo.pause(), onEnterBack: tryPlay,
+    });
+    fvVideo.addEventListener('playing', () => fv.classList.add('is-on'), { once: true });
+    fvVideo.addEventListener('ended', () => { fvVideo.currentTime = LOOP_AT; tryPlay(); });
+    const startVideo = () => {
+      fvVideo.muted = true;
+      const ext = fvVideo.canPlayType('video/webm; codecs="vp9"') === 'probably' ? 'webm' : 'mp4';
+      fvVideo.src = 'assets/video/facade-hero' + (facade.clientWidth > 560 ? '' : '-sm') + '.' + ext;
+      if (fvST.progress < 1) tryPlay();
+    };
+    if (document.readyState === 'complete') startVideo();
+    else window.addEventListener('load', startVideo, { once: true });
+  }
 
   /* ---------------------------------------------------------- revelados al entrar */
   const revealSel = [
