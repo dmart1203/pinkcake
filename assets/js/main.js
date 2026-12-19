@@ -91,7 +91,7 @@
   const phases = $$('.phase');
   const segs = $$('.seg');
   const STEP = 360 / 28;
-  let shownDay = 0, activePhase = '';
+  let shownDay = 0, activePhase = '', youDay = 0;
   const pointerAngle = () => (mobileMq.matches ? 180 : 270); // celular: abajo; escritorio: a la izquierda
   const rotFor = (D) => pointerAngle() - (D - 1) * STEP;
   let currentD = 1.5;
@@ -109,7 +109,7 @@
     const day = Math.min(28, Math.max(1, Math.floor(D)));
     if (day !== shownDay) {
       shownDay = day;
-      if (dayLabel) dayLabel.textContent = `Día ${day}`;
+      if (dayLabel) dayLabel.textContent = day === youDay ? `Hoy, día ${day}` : `Día ${day}`;
       segs.forEach((s) => s.classList.toggle('is-day', +s.dataset.day === day));
     }
     if (phaseId && phaseId !== activePhase) {
@@ -127,11 +127,12 @@
   setDay(currentD, 'menstruacion');
   mobileMq.addEventListener('change', () => { orientDays(); proxy.r = rotFor(currentD); applyRot(proxy.r); if (motion) rotTo(proxy.r); });
 
+  const phaseST = {};
   if (motion) {
     // continuo: el puntero recorre de la mitad del primer día a la mitad del último de cada fase
     phases.forEach((ph) => {
       const d1 = +ph.dataset.d1, d2 = +ph.dataset.d2, id = ph.dataset.phase;
-      ST.create({
+      phaseST[id] = ST.create({
         trigger: ph, start: () => (mobileMq.matches ? 'top 66%' : 'top 55%'), end: () => (mobileMq.matches ? 'bottom 66%' : 'bottom 55%'),
         onUpdate: (self) => setDay(d1 + 0.5 + self.progress * (d2 - d1), id),
         onToggle: (self) => { if (self.isActive) setDay(d1 + 0.5 + self.progress * (d2 - d1), id); },
@@ -143,10 +144,114 @@
       entries.forEach((en) => {
         if (!en.isIntersecting) return;
         const ph = en.target, d1 = +ph.dataset.d1, d2 = +ph.dataset.d2;
-        setDay((d1 + d2) / 2 + 0.5, ph.dataset.phase);
+        const mine = youDay && youDay >= d1 && youDay <= d2;
+        setDay(mine ? youDay + 0.5 : (d1 + d2) / 2 + 0.5, ph.dataset.phase);
       });
     }, { rootMargin: '-45% 0px -45% 0px' });
     phases.forEach((ph) => io.observe(ph));
+  }
+
+  /* ---------------------------------------------------------- tu día: la rueda se para donde estás */
+  const form = $('#myday');
+  if (form) {
+    const dateIn = $('#myday-date'), lenIn = $('#myday-len');
+    const errEl = $('#myday-error'), resEl = $('#myday-result');
+    const DAY = 86400000;
+    const localMidnight = (dt) => new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    const iso = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const today = localMidnight(new Date());
+    dateIn.max = iso(today);
+    dateIn.min = iso(new Date(today.getTime() - 365 * DAY));
+
+    // día real de un ciclo de L días -> día equivalente en la rueda de 28:
+    // la regla dura lo mismo, la fase lútea mide unos 14 días y lo que se estira o encoge es la folicular
+    function toWheel(dReal, L) {
+      if (dReal <= 5) return dReal;
+      const ov = L - 14; // ovulación aproximada
+      if (dReal >= ov) return Math.min(28, Math.max(6, dReal + 28 - L));
+      const span = ov - 6; // días foliculares reales (del 6 a ov - 1)
+      return span <= 0 ? 13 : Math.min(13, 6 + Math.floor(((dReal - 6) / span) * 8));
+    }
+    const showError = (msg) => {
+      errEl.textContent = msg; errEl.hidden = !msg;
+      dateIn.setAttribute('aria-invalid', msg ? 'true' : 'false');
+    };
+    const phaseOf = (w) => phases.find((p) => w >= +p.dataset.d1 && w <= +p.dataset.d2);
+
+    function scrollToDay(w) {
+      const ph = phaseOf(w);
+      if (!ph) return;
+      const d1 = +ph.dataset.d1, d2 = +ph.dataset.d2, st = phaseST[ph.dataset.phase];
+      if (st) {
+        const p = Math.min(1, Math.max(0, (w - d1) / (d2 - d1)));
+        const y = st.start + p * (st.end - st.start);
+        if (lenis) lenis.scrollTo(y, { duration: 1.6 }); else window.scrollTo({ top: y, behavior: 'smooth' });
+      } else {
+        ph.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+        setDay(w + 0.5, ph.dataset.phase);
+      }
+    }
+
+    function markYou(w) {
+      segs.forEach((sg) => sg.classList.toggle('is-you', +sg.dataset.day === w));
+      dayTexts.forEach((t, i) => t.classList.toggle('is-you', i + 1 === w));
+      phases.forEach((ph) => {
+        const mine = ph === phaseOf(w);
+        let tag = $('.phase-you', ph);
+        if (!tag) {
+          tag = d.createElement('span'); tag.className = 'phase-you'; tag.textContent = 'Estás aquí';
+          $('.phase-days', ph).after(tag);
+        }
+        tag.hidden = !mine;
+      });
+    }
+
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      if (!dateIn.value) { showError('Elige la fecha en que empezó tu última regla.'); dateIn.focus(); return; }
+      const [y, m, dd] = dateIn.value.split('-').map(Number);
+      const diff = Math.round((today - new Date(y, m - 1, dd)) / DAY);
+      if (diff < 0) { showError('La fecha no puede ser después de hoy.'); dateIn.focus(); return; }
+      if (diff > 365) { showError('Pon una fecha de este último año.'); dateIn.focus(); return; }
+      showError('');
+      const L = +lenIn.value || 28;
+      const dReal = (diff % L) + 1;
+      const w = toWheel(dReal, L);
+      youDay = w; shownDay = 0;
+      markYou(w);
+
+      const ph = phaseOf(w);
+      const phaseName = $('h3', ph).textContent;
+      const prods = $$('.pcard', ph).map((c) => ({ name: $('h4', c).textContent, wa: $('.link-wa', c).href }));
+      const names = prods.map((x) => x.name.replace(/ para la menstruación$/, ''));
+      const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}` : names[0];
+
+      resEl.textContent = '';
+      const p1 = d.createElement('p'); p1.className = 'myday-day';
+      const b1 = d.createElement('b'); b1.textContent = `día ${dReal}`;
+      const b2 = d.createElement('b'); b2.textContent = phaseName.charAt(0).toLowerCase() + phaseName.slice(1);
+      p1.append('Hoy vas en el ', b1, ' de tu ciclo, en ', b2, '.');
+      if (w !== dReal) { const sp = d.createElement('span'); sp.textContent = ` En la rueda de 28 días equivale al día ${w}.`; p1.append(sp); }
+      const p2 = d.createElement('p'); p2.className = 'myday-tip';
+      p2.textContent = `Te conviene: ${list}.`;
+      resEl.append(p1, p2);
+      if (diff >= L * 2) {
+        const p3 = d.createElement('p'); p3.className = 'myday-note';
+        p3.textContent = 'Como la fecha es de hace más de dos ciclos, el cálculo supone que tus ciclos son regulares.';
+        resEl.append(p3);
+      }
+      const row = d.createElement('div'); row.className = 'myday-ctas';
+      const go = d.createElement('button'); go.type = 'button'; go.className = 'btn btn-ghost'; go.textContent = 'Ver mi fase en la rueda';
+      go.addEventListener('click', () => scrollToDay(w));
+      const wa = d.createElement('a'); wa.className = 'btn btn-accent'; wa.href = prods[0].wa; wa.target = '_blank'; wa.rel = 'noopener';
+      wa.innerHTML = '<svg class="ico"><use href="#i-wa"/></svg>';
+      wa.append(`Pedir: ${prods[0].name.replace(/ para la menstruación$/, '')}`);
+      row.append(go, wa);
+      resEl.append(row);
+      resEl.hidden = false;
+      if (motion) gsap.from(resEl.children, { y: 14, opacity: 0, duration: 0.5, stagger: 0.06, ease: 'power2.out' });
+      setDay(currentD, activePhase); // refresca la etiqueta si ya estás mirando tu día
+    });
   }
 
   /* ---------------------------------------------------------- mundos de la carta */

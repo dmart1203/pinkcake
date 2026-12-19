@@ -105,7 +105,23 @@
   <div class="wrap cycle-intro">
     <p class="eyebrow">Nutrición femenina</p>
     <h2 class="h2">Tu ciclo también tiene antojos.</h2>
-    <p class="lead">Cada fase pide nutrientes distintos. Baja despacio: la rueda avanza contigo y te dice qué te conviene comer en cada momento.</p>
+    <p class="lead">Cada fase pide nutrientes distintos. Pon la fecha de tu última regla y la rueda se para en tu día, o baja despacio y recórrela fase por fase.</p>
+    <form class="myday" id="myday" novalidate>
+      <div class="myday-fields">
+        <div class="field">
+          <label for="myday-date">¿Cuándo empezó tu última regla?</label>
+          <input type="date" id="myday-date" name="date" required aria-describedby="myday-help myday-error">
+        </div>
+        <div class="field">
+          <label for="myday-len">Tu ciclo suele durar</label>
+          <select id="myday-len" name="len"><option value="21">21 días</option><option value="22">22 días</option><option value="23">23 días</option><option value="24">24 días</option><option value="25">25 días</option><option value="26">26 días</option><option value="27">27 días</option><option value="28" selected>28 días</option><option value="29">29 días</option><option value="30">30 días</option><option value="31">31 días</option><option value="32">32 días</option><option value="33">33 días</option><option value="34">34 días</option><option value="35">35 días</option></select>
+        </div>
+        <button class="btn btn-accent" type="submit">Ver mi día</button>
+      </div>
+      <p class="myday-error" id="myday-error" role="alert" hidden></p>
+      <p class="myday-help" id="myday-help">Tu fecha no se guarda ni se envía a ningún lado: el cálculo se hace en tu propio navegador.</p>
+      <div class="myday-result" id="myday-result" aria-live="polite" hidden></div>
+    </form>
   </div>
   <div class="cycle-body">
     <div class="wheel-wrap" aria-hidden="true">

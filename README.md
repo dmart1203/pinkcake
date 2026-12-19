@@ -5,7 +5,7 @@ Página única para [Rosa Pastel](https://www.instagram.com/rosapastel_peru/), l
 ## La idea
 
 - **Portada:** la fachada ilustrada de su bolsa de papel, con su logo, el número 301 y la pizarra "Combinamos amor & ciencia". Al bajar, la fachada se queda fija y entramos por la puerta de vidrio hasta la pared pintada del local, donde aparece Rosa.
-- **Tu ciclo:** una rueda de 28 días a medio asomar en el borde derecho (arriba en celular) que gira mientras bajas. Cada fase (menstruación, folicular, ovulación, lútea) explica qué pasa, qué nutrientes ayudan y qué productos de Rosa Pastel encajan, con su botón de pedido.
+- **Tu ciclo:** una rueda de 28 días a medio asomar en el borde derecho (arriba en celular) que gira mientras bajas. Cada fase (menstruación, folicular, ovulación, lútea) explica qué pasa, qué nutrientes ayudan y qué productos de Rosa Pastel encajan, con su botón de pedido. Arriba hay un formulario: la clienta pone la fecha de su última regla y cuánto suele durar su ciclo, y la página le dice en qué día y fase está, qué le conviene y lleva la rueda hasta su día. El cálculo se hace en el navegador; la fecha no se guarda ni se envía.
 - **La carta:** un mundo de color por familia (galletas, matchas, panetones) con pastillas para cambiar de sabor, ingredientes flotando y un mundo aparte para el brownie con hierro.
 - **Pizarra, reseñas y visítanos:** lo que sí lleva y lo que no lleva, los temas que más repiten sus 835 reseñas de Google y el mapa con horario.
 

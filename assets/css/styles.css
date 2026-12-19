@@ -418,3 +418,40 @@ ul { margin: 0; padding: 0; list-style: none; }
   .phase-arc { opacity: .32; }
   .wheel-core { opacity: .8; }
 }
+
+/* ---------------------------------------------------------------- tu día (formulario del ciclo)
+   Regla de formas: botones y chips en pastilla, tarjetas a 22px, campos a 14px. */
+.myday { position: relative; z-index: 4; margin-top: 28px; max-width: 780px; background: color-mix(in srgb, var(--card) 84%, transparent); border-radius: var(--r-card); padding: 22px 24px; box-shadow: var(--shadow); }
+.myday-fields { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) auto; gap: 14px; align-items: end; }
+.field { display: grid; gap: 8px; }
+.field label { font-weight: 700; font-size: .95rem; color: var(--ink); }
+.field input, .field select { display: block; width: 100%; min-height: 50px; padding: 0 14px; border-radius: 14px; border: 2px solid color-mix(in srgb, var(--line) 45%, transparent); background: var(--paper); color: var(--ink); font: 600 1rem "Figtree", sans-serif; }
+.field input:focus-visible, .field select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-color: var(--accent); }
+.field input[aria-invalid="true"] { border-color: #a3142c; }
+.myday-fields .btn { min-height: 50px; justify-content: center; }
+.myday-error { margin-top: 10px; color: #a3142c; font-weight: 600; font-size: .95rem; }
+.myday-help { margin-top: 10px; font-size: .88rem; color: var(--ink-2); }
+.myday-result { margin-top: 18px; padding-top: 18px; border-top: 1px dashed color-mix(in srgb, var(--line) 40%, transparent); display: grid; gap: 8px; }
+.myday-day { font-size: 1.15rem; }
+.myday-day b { color: var(--accent); }
+.myday-day span { color: var(--ink-2); font-size: .95rem; }
+.myday-tip, .myday-note { color: var(--ink-2); }
+.myday-note { font-size: .88rem; }
+.myday-ctas { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.phase-you { display: inline-block; margin-left: 8px; font-weight: 700; font-size: .9rem; padding: 6px 14px; border-radius: 999px; background: var(--ink); color: var(--paper); }
+.phase-you[hidden] { display: none; }
+.seg.is-you { fill: var(--accent); }
+.day.is-you { fill: var(--on-accent); }
+@media (max-width: 899px) {
+  .myday { padding: 18px; }
+  .myday-fields { grid-template-columns: 1fr 1fr; }
+  .myday-fields .btn { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .myday-fields { grid-template-columns: 1fr; }
+  .myday-ctas .btn { width: 100%; justify-content: center; white-space: normal; text-align: center; }
+}
+@media (prefers-color-scheme: dark) {
+  .myday-error { color: #ffb4ab; }
+  .field input[aria-invalid="true"] { border-color: #ffb4ab; }
+}
