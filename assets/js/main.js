@@ -1,86 +1,272 @@
+/* Rosa Pastel: interacciones.
+   - Portada: la fachada se fija y, al bajar, entramos por la puerta.
+   - Tu ciclo: la rueda gira según el día que corresponde a lo que estás leyendo.
+   - La carta: cada mundo cambia de sabor con sus pastillas.
+   Sin GSAP (o con movimiento reducido) todo sigue funcionando, solo que sin animar. */
 (() => {
-  const root = document.documentElement;
-  root.classList.add('js');
+  const d = document;
+  const $ = (s, c = d) => c.querySelector(s);
+  const $$ = (s, c = d) => Array.from(c.querySelectorAll(s));
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mobileMq = matchMedia('(max-width: 899px)');
+  const gsap = window.gsap;
+  const ST = window.ScrollTrigger;
+  const motion = !!(gsap && ST) && !reduce;
 
-  // Menú del celular
-  const toggle = document.querySelector('[data-menu-toggle]');
-  const menu = document.getElementById('menu');
-  if (toggle && menu) {
-    const setOpen = (open) => {
-      toggle.setAttribute('aria-expanded', String(open));
-      menu.classList.toggle('is-open', open);
-      toggle.querySelector('.sr-only').textContent = open ? 'Cerrar menú' : 'Abrir menú';
-    };
-    toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
-    menu.addEventListener('click', (e) => { if (e.target.closest('a')) setOpen(false); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+  /* ---------------------------------------------------------- abierto o cerrado (hora de Lima) */
+  const statusEl = $('#status');
+  function updateStatus() {
+    if (!statusEl) return;
+    const now = new Date();
+    const lima = new Date(now.getTime() + (now.getTimezoneOffset() - 300) * 60000); // Lima es UTC-5 todo el año
+    const m = lima.getHours() * 60 + lima.getMinutes();
+    const open = m >= 570 && m < 1260; // 9:30 a. m. a 9 p. m.
+    statusEl.classList.toggle('is-open', open);
+    statusEl.textContent = open
+      ? 'Abierto ahora en Pueblo Libre'
+      : m < 570 ? 'Hoy abrimos a las 9:30 a. m.' : 'Mañana abrimos a las 9:30 a. m.';
+  }
+  updateStatus();
+  setInterval(updateStatus, 60000);
+
+  /* ---------------------------------------------------------- menú */
+  const nav = $('#nav');
+  const toggle = $('.nav-toggle');
+  function setMenu(open) {
+    nav.classList.toggle('is-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+  }
+  toggle.addEventListener('click', () => setMenu(!nav.classList.contains('is-open')));
+  d.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && nav.classList.contains('is-open')) { setMenu(false); toggle.focus(); } });
+
+  /* nav con fondo apenas se baja, y botón flotante de WhatsApp después de la portada */
+  const sentinel = d.createElement('div');
+  sentinel.setAttribute('aria-hidden', 'true');
+  sentinel.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:24px;pointer-events:none';
+  d.body.prepend(sentinel);
+  new IntersectionObserver(([en]) => nav.classList.toggle('is-solid', !en.isIntersecting)).observe(sentinel);
+
+  const waFloat = $('.wa-float');
+  const heroEl = $('#inicio');
+  const visitCtas = $('.visit-ctas');
+  let pastHero = false, atVisit = false;
+  const syncFloat = () => waFloat.classList.toggle('is-shown', pastHero && !atVisit);
+  new IntersectionObserver(([en]) => { pastHero = !en.isIntersecting && en.boundingClientRect.top < 0; syncFloat(); }).observe(heroEl);
+  if (visitCtas) new IntersectionObserver(([en]) => { atVisit = en.isIntersecting; syncFloat(); }).observe(visitCtas);
+
+  /* ---------------------------------------------------------- scroll suave */
+  let lenis = null;
+  if (motion && window.Lenis) {
+    lenis = new window.Lenis({ lerp: 0.11, smoothWheel: true });
+    lenis.on('scroll', ST.update);
+    gsap.ticker.add((t) => lenis.raf(t * 1000));
+    gsap.ticker.lagSmoothing(0);
+  }
+  if (motion) {
+    gsap.registerPlugin(ST);
+    ST.config({ ignoreMobileResize: true });
   }
 
-  // Abierto o cerrado según la hora de Lima (9:30 a 21:00, todos los días)
-  const status = document.querySelector('[data-status]');
-  if (status) {
-    try {
-      const parts = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
-      const h = Number(parts.find((p) => p.type === 'hour').value) % 24;
-      const m = Number(parts.find((p) => p.type === 'minute').value);
-      const mins = h * 60 + m;
-      const open = mins >= 570 && mins < 1260;
-      status.querySelector('span').textContent = open
-        ? 'Abierto ahora, hasta las 9 p.m.'
-        : 'Cerrado ahora, abrimos a las 9:30 a.m.';
-      status.classList.toggle('is-open', open);
-    } catch (_) { /* se queda el horario fijo */ }
-  }
-
-  // Pestañas de la carta
-  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
-  const select = (tab) => {
-    tabs.forEach((t) => {
-      const on = t === tab;
-      t.setAttribute('aria-selected', String(on));
-      t.tabIndex = on ? 0 : -1;
-      const panel = document.getElementById(t.getAttribute('aria-controls'));
-      if (panel) {
-        panel.hidden = !on;
-        if (on) panel.querySelectorAll('.reveal').forEach((el) => el.classList.add('is-in'));
-        if (on && !panel.classList.contains('reveal')) panel.classList.add('is-in');
-      }
-    });
-  };
-  tabs.forEach((tab, i) => {
-    tab.addEventListener('click', () => select(tab));
-    tab.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-      const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
-      select(next);
-      next.focus();
+  /* anclas: compensan la barra fija y cierran el menú en celular */
+  $$('a[href^="#"]').forEach((a) => {
+    a.addEventListener('click', (ev) => {
+      const id = a.getAttribute('href');
+      if (id.length < 2) return;
+      const target = d.querySelector(id);
+      if (!target) return;
+      ev.preventDefault();
+      setMenu(false);
+      const offset = id === '#inicio' ? 0 : -(nav.offsetHeight - 1);
+      if (lenis) lenis.scrollTo(target, { offset, duration: 1.2 });
+      else window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY + offset, behavior: reduce ? 'auto' : 'smooth' });
+      if (id !== '#inicio') history.replaceState(null, '', id);
     });
   });
 
-  // Barra de WhatsApp del celular: aparece cuando los botones de la portada salen de pantalla
-  const bar = document.querySelector('.wa-bar');
-  const heroActions = document.querySelector('.hero-actions');
-  if (bar && heroActions && 'IntersectionObserver' in window) {
-    new IntersectionObserver(([entry]) => {
-      bar.classList.toggle('is-shown', !entry.isIntersecting);
-    }).observe(heroActions);
-  } else if (bar) {
-    bar.classList.add('is-shown');
+  /* ---------------------------------------------------------- la rueda del ciclo */
+  const cycle = $('#ciclo');
+  const rot = $('.wheel-rot');
+  const dayLabel = $('#wheel-day');
+  const phases = $$('.phase');
+  const segs = $$('.seg');
+  const STEP = 360 / 28;
+  let shownDay = 0, activePhase = '';
+  const pointerAngle = () => (mobileMq.matches ? 180 : 270); // celular: abajo; escritorio: a la izquierda
+  const rotFor = (D) => pointerAngle() - (D - 1) * STEP;
+  let currentD = 1.5;
+
+  const applyRot = (r) => rot && rot.setAttribute('transform', `rotate(${r.toFixed(2)})`);
+  const proxy = { r: rotFor(currentD) };
+  applyRot(proxy.r);
+  const rotTo = motion
+    ? gsap.quickTo(proxy, 'r', { duration: 0.7, ease: 'power3.out', onUpdate: () => applyRot(proxy.r) })
+    : (r) => { proxy.r = r; applyRot(r); };
+
+  function setDay(D, phaseId) {
+    currentD = D;
+    rotTo(rotFor(D));
+    const day = Math.min(28, Math.max(1, Math.floor(D)));
+    if (day !== shownDay) {
+      shownDay = day;
+      if (dayLabel) dayLabel.textContent = `Día ${day}`;
+      segs.forEach((s) => s.classList.toggle('is-day', +s.dataset.day === day));
+    }
+    if (phaseId && phaseId !== activePhase) {
+      activePhase = phaseId;
+      cycle.dataset.active = phaseId;
+    }
+  }
+  // los números quedan derechos justo donde está el puntero
+  const dayTexts = $$('.day');
+  function orientDays() {
+    const k = -pointerAngle();
+    dayTexts.forEach((t) => t.setAttribute('transform', `rotate(${(+t.dataset.a + k).toFixed(2)} ${t.getAttribute('x')} ${t.getAttribute('y')})`));
+  }
+  orientDays();
+  setDay(currentD, 'menstruacion');
+  mobileMq.addEventListener('change', () => { orientDays(); proxy.r = rotFor(currentD); applyRot(proxy.r); if (motion) rotTo(proxy.r); });
+
+  if (motion) {
+    // continuo: el puntero recorre de la mitad del primer día a la mitad del último de cada fase
+    phases.forEach((ph) => {
+      const d1 = +ph.dataset.d1, d2 = +ph.dataset.d2, id = ph.dataset.phase;
+      ST.create({
+        trigger: ph, start: () => (mobileMq.matches ? 'top 66%' : 'top 55%'), end: () => (mobileMq.matches ? 'bottom 66%' : 'bottom 55%'),
+        onUpdate: (self) => setDay(d1 + 0.5 + self.progress * (d2 - d1), id),
+        onToggle: (self) => { if (self.isActive) setDay(d1 + 0.5 + self.progress * (d2 - d1), id); },
+      });
+    });
+  } else {
+    // sin animación: salta a la mitad de cada fase cuando la fase ocupa el centro de la pantalla
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (!en.isIntersecting) return;
+        const ph = en.target, d1 = +ph.dataset.d1, d2 = +ph.dataset.d2;
+        setDay((d1 + d2) / 2 + 0.5, ph.dataset.phase);
+      });
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    phases.forEach((ph) => io.observe(ph));
   }
 
-  // Aparición al entrar en pantalla
-  const items = document.querySelectorAll('.reveal');
-  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    items.forEach((el) => el.classList.add('is-in'));
-    return;
-  }
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('is-in');
-        io.unobserve(entry.target);
-      }
+  /* ---------------------------------------------------------- mundos de la carta */
+  $$('.world[data-world]').forEach((world) => {
+    const pills = $$('.pill', world);
+    const img = $('.hero-prod', world);
+    const name = $('.pick-name', world), desc = $('.pick-desc', world);
+    const price = $('.pick-price', world), waBtn = $('.pick-wa', world);
+    pills.forEach((p, i) => p.setAttribute('tabindex', i === 0 ? '0' : '-1'));
+
+    function select(pill, focus) {
+      if (pill.getAttribute('aria-selected') === 'true') return;
+      pills.forEach((p) => { const on = p === pill; p.setAttribute('aria-selected', String(on)); p.setAttribute('tabindex', on ? '0' : '-1'); });
+      if (focus) pill.focus();
+      const swap = () => {
+        img.src = pill.dataset.img; img.alt = pill.dataset.name;
+        name.textContent = pill.dataset.name; desc.textContent = pill.dataset.desc;
+        price.textContent = pill.dataset.price; waBtn.href = pill.dataset.wa;
+      };
+      if (!motion) { swap(); return; }
+      gsap.timeline()
+        .to(img, { scale: 0.82, rotate: -10, opacity: 0, duration: 0.22, ease: 'power2.in' })
+        .add(swap)
+        .fromTo(img, { scale: 0.82, rotate: 10, opacity: 0 }, { scale: 1, rotate: 0, opacity: 1, duration: 0.6, ease: 'back.out(1.7)' })
+        .fromTo([name, desc, price], { y: 10, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, stagger: 0.05, ease: 'power2.out' }, '<');
+    }
+    pills.forEach((p, i) => {
+      p.addEventListener('click', () => select(p));
+      p.addEventListener('keydown', (ev) => {
+        const k = ev.key;
+        let j = null;
+        if (k === 'ArrowRight' || k === 'ArrowDown') j = (i + 1) % pills.length;
+        else if (k === 'ArrowLeft' || k === 'ArrowUp') j = (i - 1 + pills.length) % pills.length;
+        else if (k === 'Home') j = 0;
+        else if (k === 'End') j = pills.length - 1;
+        if (j !== null) { ev.preventDefault(); select(pills[j], true); }
+      });
     });
-  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
-  items.forEach((el) => io.observe(el));
+  });
+
+  if (!motion) return;
+
+  /* ---------------------------------------------------------- portada: entrada y puerta */
+  const facade = $('#facade');
+  if (!facade) return;
+  const heroCopy = $('.hero-copy');
+  const doorLight = $('.door-light');
+  const overlays = $$('.facade-logo, .facade-banner, .facade-num, .facade-box, .facade-board', facade);
+
+  gsap.timeline({ defaults: { ease: 'power3.out' } })
+    .from(heroCopy.children, { y: 34, opacity: 0, duration: 0.9, stagger: 0.09 })
+    .from(facade, { y: 40, scale: 0.96, duration: 1.1 }, 0)
+    .from(overlays, { opacity: 0, y: 8, duration: 0.6, stagger: 0.07 }, 0.35);
+
+  // el centro del vidrio de la puerta, en % de la fachada
+  const DOOR = { x: 0.5, y: 0.716 };
+  const pinEl = $('.hero-pin');
+  function doorShift() {
+    // medimos contra la portada fijada (que queda pegada arriba), y quitamos la transformación actual;
+    // la puerta es el origen de la escala, así que escalar no la mueve
+    const r = facade.getBoundingClientRect(), p = pinEl.getBoundingClientRect();
+    const tx = gsap.getProperty(facade, 'x') || 0, ty = gsap.getProperty(facade, 'y') || 0;
+    const ox = r.left - p.left + r.width * DOOR.x - tx;
+    const oy = r.top - p.top + r.height * DOOR.y - ty;
+    return { x: window.innerWidth / 2 - ox, y: window.innerHeight * 0.5 - oy };
+  }
+
+  const heroTl = gsap.timeline({
+    defaults: { ease: 'none' },
+    scrollTrigger: {
+      trigger: '.hero-pin', start: 'top top', end: () => '+=' + Math.round(window.innerHeight * (mobileMq.matches ? 0.9 : 1.15)),
+      pin: true, scrub: true, anticipatePin: 1, invalidateOnRefresh: true, refreshPriority: 10,
+    },
+  });
+  heroTl
+    .to(heroCopy, { xPercent: -18, opacity: 0, duration: 0.35, ease: 'power1.in' }, 0)
+    .to(facade, { x: () => doorShift().x, y: () => doorShift().y, duration: 0.45, ease: 'power1.inOut' }, 0)
+    .to(facade, { scale: () => (mobileMq.matches ? 9 : 7.5), duration: 1, ease: 'power2.in' }, 0.05)
+    .to(doorLight, { opacity: 1, duration: 0.35, ease: 'power1.in' }, 0.7);
+
+  /* ---------------------------------------------------------- revelados al entrar */
+  const revealSel = [
+    '.inside-copy', '.polaroid', '.proof p',
+    '.cycle-intro > *', '.carta-intro > *',
+    '.world-copy > *', '.world-stage', '.brownie-copy > *',
+    '.board-title', '.board-cols > div',
+    '.reviews-score', '.reviews-themes > *',
+    '.visit-art', '.visit-info > *', '.foot-row > *',
+  ].join(',');
+  const revealEls = $$(revealSel);
+  gsap.set(revealEls, { opacity: 0, y: 28 }); // queda en JS para no pisar las rotaciones propias (polaroid)
+  ST.batch(revealEls, {
+    start: 'top 88%', once: true,
+    onEnter: (batch) => gsap.to(batch, { opacity: 1, y: 0, duration: 0.85, stagger: 0.08, ease: 'power3.out', overwrite: true }),
+  });
+
+  // cada fase entra por partes: título, explicación, nutrientes y productos
+  phases.forEach((ph) => {
+    const parts = [$('.phase-head', ph), $('.phase-what', ph), $('.phase-helps', ph), ...$$('.pcard', ph)];
+    gsap.from(parts, {
+      y: 40, opacity: 0, duration: 0.8, stagger: 0.08, ease: 'power3.out',
+      scrollTrigger: { trigger: ph, start: 'top 70%', once: true },
+    });
+  });
+
+  /* ---------------------------------------------------------- profundidad: ingredientes y pared */
+  $$('.float[data-speed]').forEach((el) => {
+    const s = parseFloat(el.dataset.speed) || 0.5;
+    gsap.fromTo(el, { yPercent: s * 60, rotate: -s * 12 }, {
+      yPercent: -s * 60, rotate: s * 12, ease: 'none',
+      scrollTrigger: { trigger: el.closest('.world') || el, start: 'top bottom', end: 'bottom top', scrub: true },
+    });
+  });
+  const wall = $('.inside-wall img');
+  if (wall) gsap.fromTo(wall, { yPercent: -6, scale: 1.08 }, { yPercent: 6, scale: 1.08, ease: 'none', scrollTrigger: { trigger: '.inside', start: 'top bottom', end: 'bottom top', scrub: true } });
+  const brownie = $('.brownie-img');
+  if (brownie) gsap.fromTo(brownie, { y: 90, rotate: -7 }, { y: -10, rotate: 0, ease: 'none', scrollTrigger: { trigger: '.world-brownie', start: 'top bottom', end: 'center center', scrub: true } });
+  const big = $('.brownie-big');
+  if (big) gsap.fromTo(big, { xPercent: -8 }, { xPercent: 8, ease: 'none', scrollTrigger: { trigger: '.world-brownie', start: 'top bottom', end: 'bottom top', scrub: true } });
+
+  window.addEventListener('load', () => ST.refresh());
+  if (d.fonts && d.fonts.ready) d.fonts.ready.then(() => ST.refresh());
 })();
